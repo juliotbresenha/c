@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interface IA - Desktop</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { background-color: #212121; color: #ececec; display: flex; height: 100vh; overflow: hidden; position: relative; }
+
+        /* Barra Lateral */
+        .sidebar { width: 260px; background-color: #171717; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; border-right: 1px solid #2f2f2f; z-index: 10; }
+        .nav-links { display: flex; flex-direction: column; gap: 8px; }
+        .nav-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; color: #c5c5d2; font-size: 14px; text-decoration: none; cursor: pointer; transition: background 0.2s; user-select: none; }
+        .nav-item:hover { background-color: #212121; color: #fff; }
+
+        /* Área Principal */
+        .main-content { flex: 1; display: flex; flex-direction: column; height: 100%; position: relative; justify-content: center; align-items: center; padding: 40px; }
+        .chat-wrapper { max-width: 768px; width: 100%; display: flex; flex-direction: column; gap: 20px; align-items: center; }
+
+        /* Tela Inicial / Status */
+        .welcome-container { display: flex; flex-direction: column; align-items: center; text-align: center; }
+        .logo-placeholder { width: 48px; height: 48px; background-color: #343541; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; border: 1px solid #4f4f4f; }
+        .logo-placeholder svg { width: 28px; height: 28px; fill: #fff; }
+        .welcome-title { font-size: 24px; font-weight: 600; margin-bottom: 16px; }
+        .status-badge { background-color: #343541; padding: 8px 16px; border-radius: 20px; font-size: 14px; color: #10a37f; border: 1px solid #4f4f4f; font-weight: bold; }
+        .counter-badge { background-color: #2a2b36; color: #b4b4b4; padding: 4px 12px; border-radius: 12px; font-size: 12px; margin-top: 8px; border: 1px solid #3d3e4f; display: none; }
+
+        /* Exibição Única de Mensagens (Sem Histórico) */
+        .message-display { width: 100%; display: flex; flex-direction: column; gap: 12px; min-height: 180px; justify-content: center; }
+        .message { display: flex; gap: 16px; width: 100%; padding: 16px; border-radius: 8px; animation: fadeIn 0.2s ease; }
+        .message.user { background-color: #2f2f2f; border-radius: 12px; }
+        .avatar { width: 30px; height: 30px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 12px; flex-shrink: 0; }
+        .user .avatar { background-color: #543a3a; color: #fff; }
+        .bot .avatar { background-color: #10a37f; color: #fff; }
+        .msg-text { font-size: 16px; line-height: 1.6; color: #ececec; white-space: pre-wrap; }
+
+        /* Painel de Ações de Fluxo */
+        .flow-actions { display: none; gap: 12px; margin-top: 12px; animation: fadeIn 0.3s ease; }
+        .btn-action { background-color: #2f2f2f; border: 1px solid #424242; color: #fff; padding: 10px 20px; border-radius: 20px; cursor: pointer; font-size: 14px; font-weight: 500; transition: background 0.2s; }
+        .btn-action:hover { background-color: #383838; border-color: #676767; }
+        .btn-action.primary { background-color: #10a37f; border: none; }
+        .btn-action.primary:hover { background-color: #1a7f66; }
+
+        /* Rodapé Fixo */
+        .input-container { position: absolute; bottom: 24px; max-width: 768px; width: calc(100% - 80px); text-align: center; }
+        .footer-text { font-size: 13px; color: #9a9a9a; }
+        .footer-text strong { color: #fff; background-color: #383838; padding: 2px 6px; border-radius: 4px; }
+
+        /* Painel Lateral de Configurações */
+        .config-panel { position: absolute; top: 0; right: -320px; width: 320px; height: 100%; background-color: #171717; border-left: 1px solid #2f2f2f; padding: 24px; display: flex; flex-direction: column; gap: 24px; transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1); z-index: 20; }
+        .config-panel.open { right: 0; }
+        .config-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #2f2f2f; padding-bottom: 12px; }
+        .config-header h2 { font-size: 18px; font-weight: 600; }
+        .close-config { background: none; border: none; color: #9a9a9a; cursor: pointer; font-size: 20px; }
+        .close-config:hover { color: #fff; }
+        .config-group { display: flex; flex-direction: column; gap: 8px; }
+        .config-group label { font-size: 14px; color: #c5c5d2; display: flex; justify-content: space-between; }
+        .config-group select, .config-group input[type="range"] { width: 100%; background-color: #2f2f2f; border: 1px solid #424242; padding: 10px; border-radius: 6px; color: #fff; outline: none; font-size: 14px; }
+
+        /* Barras de velocidade/volume: preenchimento chega até o fim no máximo */
+        .config-group input[type="range"] {
+            -webkit-appearance: none; appearance: none;
+            padding: 0; height: 16px; background: transparent; border: none; cursor: pointer;
+            --p: 1;
+        }
+        .config-group input[type="range"]::-webkit-slider-runnable-track {
+            height: 8px; border-radius: 4px;
+            background-color: #e8e8e8;
+            background-image: linear-gradient(#0b6dff, #0b6dff);
+            background-repeat: no-repeat;
+            background-size: calc(8px + (100% - 8px) * var(--p)) 100%;
+        }
+        .config-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none;
+            width: 16px; height: 16px; border-radius: 50%;
+            background: #0b6dff; border: none; margin-top: -4px;
+        }
+        .config-group input[type="range"]::-moz-range-track { height: 8px; border-radius: 4px; background: #e8e8e8; }
+        .config-group input[type="range"]::-moz-range-progress { height: 8px; border-radius: 4px; background: #0b6dff; }
+        .config-group input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #0b6dff; border: none; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <!-- Barra lateral -->
+    <aside class="sidebar">
+        <div class="nav-links">
+            <a class="nav-item" onclick="reiniciarConversa()">＋ Nova conversa</a>
+        </div>
+        <div class="nav-links">
+            <a class="nav-item" onclick="toggleConfig()">⚙ Configurações de voz</a>
+        </div>
+    </aside>
+
+    <!-- Conteúdo principal -->
+    <main class="main-content">
+        <div class="chat-wrapper">
+            <div class="welcome-container">
+                <div class="logo-placeholder">
+                    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/>
+                    </svg>
+                </div>
+                <h1 class="welcome-title">Como posso ajudar?</h1>
+                <div class="status-badge" id="statusBadge">Pronto para ouvir</div>
+                <div class="counter-badge" id="counterBadge"></div>
+            </div>
+
+            <div class="message-display" id="messageDisplay"></div>
+
+            <div class="flow-actions" id="flowActions">
+                <button class="btn-action" onclick="reiniciarConversa()">Reiniciar conversa</button>
+            </div>
+        </div>
+
+        <div class="input-container">
+            <button class="btn-action primary" style="margin-bottom: 12px;" onclick="alternarGravacao()">🎤 Gravar / Parar</button>
+            <p class="footer-text" id="footerText">Pressione <strong>INSERT</strong> (ou <strong>F9</strong>) para falar, ou use o botão.</p>
+        </div>
+    </main>
+
+    <!-- Painel de configurações -->
+    <aside class="config-panel" id="configPanel">
+        <div class="config-header">
+            <h2>Configurações de voz</h2>
+            <button class="close-config" onclick="toggleConfig()">✕</button>
+        </div>
+
+        <div class="config-group">
+            <label for="voiceSelect">Voz</label>
+            <select id="voiceSelect" onchange="salvarConfig()"></select>
+        </div>
+
+        <div class="config-group">
+            <label for="speedRange">Velocidade <span id="speedValue">175</span></label>
+            <input type="range" id="speedRange" min="100" max="300" step="5" value="175"
+                   oninput="document.getElementById('speedValue').innerText = this.value"
+                   onchange="salvarConfig()">
+        </div>
+
+        <div class="config-group">
+            <label for="volumeRange">Volume <span id="volumeValue">100%</span></label>
+            <input type="range" id="volumeRange" min="0" max="1" step="0.1" value="1"
+                   oninput="document.getElementById('volumeValue').innerText = Math.round(this.value * 100) + '%'"
+                   onchange="salvarConfig()">
+        </div>
+    </aside>
+
+    <script>
+        // Atualiza o quanto da barra está preenchido (0 a 1)
+        function atualizarPreenchimento(el) {
+            const min = parseFloat(el.min) || 0;
+            const max = parseFloat(el.max) || 100;
+            el.style.setProperty('--p', (el.value - min) / (max - min));
+        }
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('input[type="range"]').forEach(function (el) {
+                atualizarPreenchimento(el);
+                el.addEventListener('input', function () { atualizarPreenchimento(el); });
+            });
+        });
+
+        window.toggleConfig = function () {
+            const panel = document.getElementById('configPanel');
+            if (panel) panel.classList.toggle('open');
+        };
+
+        window.atualizarStatus = function (texto, cor = '#10a37f') {
+            const badge = document.getElementById('statusBadge');
+            if (badge) {
+                badge.innerText = texto;
+                badge.style.color = cor;
+            }
+        };
+
+        window.injetarMensagemSegura = function (base64Texto, remetente) {
+            const display = document.getElementById('messageDisplay');
+            if (!display) return;
+
+            display.innerHTML = '';
+            const bytes = Uint8Array.from(atob(base64Texto), c => c.charCodeAt(0));
+            const texto = new TextDecoder('utf-8').decode(bytes);
+
+            const msgDiv = document.createElement('div');
+            msgDiv.classList.add('message', remetente);
+
+            const avatar = document.createElement('div');
+            avatar.classList.add('avatar');
+            avatar.innerText = remetente === 'user' ? 'U' : 'AI';
+
+            const textDiv = document.createElement('div');
+            textDiv.classList.add('msg-text');
+            textDiv.innerText = texto;
+
+            msgDiv.appendChild(avatar);
+            msgDiv.appendChild(textDiv);
+            display.appendChild(msgDiv);
+        };
+
+        // Só atualiza a interface: o microfone NÃO é mais bloqueado entre as perguntas.
+        window.atualizarFluxoInterface = function (totalPerguntas, limiteAtingido) {
+            const actions = document.getElementById('flowActions');
+            const badge = document.getElementById('counterBadge');
+            const footer = document.getElementById('footerText');
+
+            if (!actions || !badge) return;
+
+            actions.style.display = 'flex';
+            badge.style.display = 'block';
+            badge.innerText = `Pergunta complementar: ${totalPerguntas} / 3`;
+
+            if (footer) {
+                footer.innerHTML = limiteAtingido
+                    ? "⚠️ Limite de perguntas atingido. O próximo <strong>INSERT</strong> inicia uma nova conversa."
+                    : "Pressione <strong>INSERT</strong> (ou <strong>F9</strong>) para fazer uma pergunta complementar.";
+            }
+        };
+
+        // notificarBackend = false quando o próprio Python já reiniciou o estado
+        window.reiniciarConversa = function (notificarBackend = true) {
+            const display = document.getElementById('messageDisplay');
+            const actions = document.getElementById('flowActions');
+            const badge = document.getElementById('counterBadge');
+            const footer = document.getElementById('footerText');
+
+            if (display) display.innerHTML = '';
+            if (actions) actions.style.display = 'none';
+            if (badge) badge.style.display = 'none';
+            if (footer) footer.innerHTML = "Conversa reiniciada. Pressione <strong>INSERT</strong> (ou <strong>F9</strong>) para começar.";
+            window.atualizarStatus('Pronto para ouvir', '#10a37f');
+
+            if (notificarBackend && window.pywebview && window.pywebview.api) {
+                window.pywebview.api.reiniciar_conversa_backend();
+            }
+        };
+
+        window.carregarVozesDisponiveis = function (vozesJson, idAtual) {
+            const select = document.getElementById('voiceSelect');
+            if (!select) return;
+            select.innerHTML = '';
+            vozesJson.forEach(voz => {
+                const opt = document.createElement('option');
+                opt.value = voz.id;
+                opt.innerText = voz.nome;
+                select.appendChild(opt);
+            });
+            if (idAtual) select.value = idAtual;
+        };
+
+        window.alternarGravacao = function () {
+            if (window.pywebview && window.pywebview.api) {
+                window.pywebview.api.alternar_gravacao();
+            } else {
+                window.atualizarStatus('Ponte com o Python ainda não carregou. Aguarde um instante.', '#e74c3c');
+            }
+        };
+
+        window.salvarConfig = function () {
+            const select = document.getElementById('voiceSelect');
+            const speed = document.getElementById('speedRange');
+            const vol = document.getElementById('volumeRange');
+
+            if (window.pywebview && window.pywebview.api) {
+                window.pywebview.api.atualizar_configuracoes_voz(
+                    select.value,
+                    parseInt(speed.value, 10),
+                    parseFloat(vol.value)
+                );
+            }
+        };
+    </script>
+</body>
+</html>
